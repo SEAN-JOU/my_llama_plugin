@@ -22,7 +22,12 @@ Pod::Spec.new do |s|
       'Classes/core/ggml/include/**/*.h',
       'Classes/core/ggml/src/*.{h,c,cpp}',
       'Classes/core/ggml/src/ggml-cpu/*.{h,c,cpp}',
-      'Classes/core/ggml/src/ggml-cpu/arch/arm/*.{h,c,cpp}'
+      # arm 與 x86 兩個 arch 目錄都要列進來。CocoaPods 沒辦法依架構挑檔案，
+      # 而模擬器的 x86_64 切片少了 arch/x86 就會缺 ggml_vec_dot_* / ggml_gemm_* 一整組符號
+      # —— arch-fallback.h 的 x86 分支不會把它們導向 _generic 實作。
+      # 兩邊的檔案自帶架構守衛，不符的那一份會編成空 object，不會撞重複符號。
+      'Classes/core/ggml/src/ggml-cpu/arch/arm/*.{h,c,cpp}',
+      'Classes/core/ggml/src/ggml-cpu/arch/x86/*.{h,c,cpp}'
     ]
     core.private_header_files = 'Classes/LlamaEngine.hpp', 'Classes/core/**/*.h'
     core.frameworks = 'Foundation', 'Accelerate'

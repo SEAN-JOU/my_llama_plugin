@@ -43,7 +43,9 @@ let package = Package(
                 "core/ggml/src/ggml-zendnn",
                 // Third-party vendor libraries (httplib, miniaudio, etc.) — not needed for inference
                 "core/vendor",
-                // ggml-cpu: vendor-specific and non-ARM subdirectories
+                // ggml-cpu: vendor-specific and unreachable-architecture subdirectories.
+                // arch/arm 與 arch/x86 都留著 —— x86_64 模擬器切片需要 arch/x86，
+                // 各檔自帶架構守衛，不符的那一份會編成空 object。
                 "core/ggml/src/ggml-cpu/amx",
                 "core/ggml/src/ggml-cpu/kleidiai",
                 "core/ggml/src/ggml-cpu/llamafile",
@@ -53,7 +55,6 @@ let package = Package(
                 "core/ggml/src/ggml-cpu/arch/riscv",
                 "core/ggml/src/ggml-cpu/arch/s390",
                 "core/ggml/src/ggml-cpu/arch/wasm",
-                "core/ggml/src/ggml-cpu/arch/x86",
             ],
             publicHeadersPath: ".",
             cSettings: [
