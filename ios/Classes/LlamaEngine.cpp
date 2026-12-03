@@ -1,5 +1,9 @@
 #include "LlamaEngine.hpp"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h> // TARGET_OS_SIMULATOR
+#endif
+
 #include "core/include/llama.h"
 
 #include <algorithm>

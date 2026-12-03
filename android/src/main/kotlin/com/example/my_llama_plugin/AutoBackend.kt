@@ -19,6 +19,8 @@ import java.io.File
  *  4. 防閃退：測某個後端前先記下「正在測 X」，測完才清掉。若 GPU 驅動在測試中讓 App
  *     整個崩潰，下次啟動會看到這個記號，把 X 列入黑名單，之後不再嘗試（系統或 App 更新後解除）。
  *  5. GPU 算出 NaN/Inf（驅動算錯）會被視為失敗，不會被選上。
+ *  6. 模擬器一律用 CPU：Apple Silicon Mac 上的模擬器是 arm64 映像，會帶 Vulkan（轉接到電腦顯卡），
+ *     跑 llama.cpp 不可靠也沒有加速意義，不去測。明確指定 backend 時不受影響。
  */
 internal class AutoBackend(context: Context) {
 
@@ -60,7 +62,7 @@ internal class AutoBackend(context: Context) {
    */
   fun loadModel(path: String, contextSize: Int, threads: Int, gpuLayers: Int): Boolean {
     val blacklist = recoverFromCrashAndGetBlacklist()
-    val available = listOf(CPU) + MyLlamaNative.gpuBackendsLocked()
+    val available = if (isEmulator) listOf(CPU) else listOf(CPU) + MyLlamaNative.gpuBackendsLocked()
     val candidates = available.filterNot { it in blacklist }
 
     val file = File(path)
@@ -205,5 +207,13 @@ internal class AutoBackend(context: Context) {
     const val BENCH_PROMPT_TOKENS = 128
     const val BENCH_GEN_TOKENS = 32
     const val GPU_MIN_SPEEDUP = 1.15
+
+    /** Android Studio 模擬器（goldfish / ranchu 核心）與舊版 SDK 模擬器映像。 */
+    val isEmulator: Boolean by lazy {
+      Build.HARDWARE == "ranchu" ||
+        Build.HARDWARE == "goldfish" ||
+        Build.FINGERPRINT.startsWith("generic") ||
+        Build.MODEL.contains("Android SDK built for")
+    }
   }
 }
