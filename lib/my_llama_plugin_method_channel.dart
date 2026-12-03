@@ -23,11 +23,13 @@ class MethodChannelMyLlamaPlugin extends MyLlamaPluginPlatform {
     int contextSize = 2048,
     int? gpuLayers,
     int threads = 0,
+    String backend = 'auto',
   }) async {
     final args = <String, Object?>{
       'path': path,
       'contextSize': contextSize,
       'threads': threads,
+      'backend': backend,
     };
     if (gpuLayers != null) {
       args['gpuLayers'] = gpuLayers;

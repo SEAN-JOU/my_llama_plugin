@@ -61,8 +61,16 @@ android {
         minSdk = 24
         externalNativeBuild {
             cmake {
-                // 由於 llama.cpp 支援 Vulkan 和 OpenMP，這裡先保留基本設定
                 cppFlags("-std=c++17")
+                // GPU 後端開關（只影響 arm64；x86_64 模擬器一律只有 CPU）。
+                // 可在 App 的 android/gradle.properties 設定，例如關掉 Vulkan 以縮小 APK：
+                //   myLlama.vulkan=false
+                val openclEnabled = (project.findProperty("myLlama.opencl") ?: "true").toString().toBoolean()
+                val vulkanEnabled = (project.findProperty("myLlama.vulkan") ?: "true").toString().toBoolean()
+                arguments(
+                    "-DMY_LLAMA_OPENCL=${if (openclEnabled) "ON" else "OFF"}",
+                    "-DMY_LLAMA_VULKAN=${if (vulkanEnabled) "ON" else "OFF"}",
+                )
             }
         }
         ndk {
@@ -75,6 +83,13 @@ android {
         cmake {
             // 指定 CMakeLists.txt 的路徑
             path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // 保險：libOpenCL.so 必須用手機本身的版本，絕不能打包進 APK
+            excludes += "**/libOpenCL.so"
         }
     }
 

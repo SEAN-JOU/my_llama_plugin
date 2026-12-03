@@ -22,16 +22,22 @@ Pod::Spec.new do |s|
       'Classes/core/ggml/include/**/*.h',
       'Classes/core/ggml/src/*.{h,c,cpp}',
       'Classes/core/ggml/src/ggml-cpu/*.{h,c,cpp}',
-      # arm 與 x86 兩個 arch 目錄都要列進來。CocoaPods 沒辦法依架構挑檔案，
-      # 而模擬器的 x86_64 切片少了 arch/x86 就會缺 ggml_vec_dot_* / ggml_gemm_* 一整組符號
-      # —— arch-fallback.h 的 x86 分支不會把它們導向 _generic 實作。
-      # 兩邊的檔案自帶架構守衛，不符的那一份會編成空 object，不會撞重複符號。
-      'Classes/core/ggml/src/ggml-cpu/arch/arm/*.{h,c,cpp}',
-      'Classes/core/ggml/src/ggml-cpu/arch/x86/*.{h,c,cpp}'
+      # arm / x86 的 arch 實作（quants、repack）。模擬器 x86_64 切片需要 arch/x86，
+      # 實機 arm64 需要 arch/arm；但 llama.cpp 的 arch 檔案本身沒有架構守衛，
+      # 兩份直接一起編會撞名，所以改由 Classes/cpu-arch/ 的包裝檔依架構引入。
+      'Classes/cpu-arch/*.{c,cpp}',
+      # Metal GPU 後端。shader 由 Classes/metal/ggml-metal-embed.s 嵌進執行檔
+      # （GGML_METAL_EMBED_LIBRARY），不需要另外打包 .metal / .metallib 資源。
+      # 更新 llama.cpp 後要重跑 ios/scripts/gen_metal_embed.py。
+      'Classes/core/ggml/src/ggml-metal/*.{h,m,cpp}',
+      'Classes/metal/*.s'
     ]
+    # ggml-metal 的 .m 是手動 retain/release（MRC），開 ARC 會編譯失敗；
+    # 只有我們自己的橋樑需要 ARC，其餘檔案都以 -fno-objc-arc 編譯。
+    core.requires_arc = ['Classes/LlamaBridge.mm']
     core.private_header_files = 'Classes/LlamaEngine.hpp', 'Classes/core/**/*.h'
-    core.frameworks = 'Foundation', 'Accelerate'
-    core.compiler_flags = '-DGGML_USE_CPU -DGGML_VERSION=\"0.15.1\" -DGGML_COMMIT=\"unknown\"'
+    core.frameworks = 'Foundation', 'Accelerate', 'Metal', 'MetalKit'
+    core.compiler_flags = '-DGGML_USE_CPU -DGGML_USE_METAL -DGGML_METAL_EMBED_LIBRARY -DGGML_VERSION=\"0.15.1\" -DGGML_COMMIT=\"unknown\"'
     core.pod_target_xcconfig = {
       'CLANG_CXX_LANGUAGE_STANDARD' => 'c++17',
       'HEADER_SEARCH_PATHS' => [
@@ -40,7 +46,8 @@ Pod::Spec.new do |s|
         '$(PODS_TARGET_SRCROOT)/Classes/core/src',
         '$(PODS_TARGET_SRCROOT)/Classes/core/ggml/include',
         '$(PODS_TARGET_SRCROOT)/Classes/core/ggml/src',
-        '$(PODS_TARGET_SRCROOT)/Classes/core/ggml/src/ggml-cpu'
+        '$(PODS_TARGET_SRCROOT)/Classes/core/ggml/src/ggml-cpu',
+        '$(PODS_TARGET_SRCROOT)/Classes/core/ggml/src/ggml-metal'
       ].join(' ')
     }
   end

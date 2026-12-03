@@ -1,5 +1,6 @@
 package com.example.my_llama_plugin
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.NonNull
@@ -13,10 +14,12 @@ import java.util.concurrent.Executors
 
 class MyLlamaPlugin: FlutterPlugin, MethodCallHandler {
   private lateinit var channel : MethodChannel
+  private var appContext: Context? = null
   private val executor: ExecutorService = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
 
   override fun onAttachedToEngine(@NonNull flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+    appContext = flutterPluginBinding.applicationContext
     channel = MethodChannel(flutterPluginBinding.binaryMessenger, "my_llama_plugin")
     channel.setMethodCallHandler(this)
   }
@@ -26,10 +29,15 @@ class MyLlamaPlugin: FlutterPlugin, MethodCallHandler {
       "loadModel" -> {
         val path = call.argument<String>("path") ?: ""
         val contextSize = call.argument<Int>("contextSize") ?: 2048
-        val gpuLayers = call.argument<Int>("gpuLayers") ?: 0
         val threads = call.argument<Int>("threads") ?: 0
+        // backend："auto"（預設）、"cpu"、"gpu"（llama.cpp 預設 GPU 選擇）、"opencl"、"vulkan"
+        val backendArg = call.argument<String>("backend") ?: MyLlamaNative.Backend.AUTO
+        val backend = if (backendArg == "gpu") MyLlamaNative.Backend.DEFAULT else backendArg
+        // 沒指定 gpuLayers：用 GPU 時全部卸載；明確傳 0 則一律 CPU
+        val gpuLayers = call.argument<Int>("gpuLayers")
+          ?: if (backend == MyLlamaNative.Backend.CPU) 0 else 99
         runOnNativeThread(result) {
-          MyLlamaNative.loadModel(path, contextSize, gpuLayers, threads)
+          MyLlamaNative.loadModel(path, contextSize, gpuLayers, threads, backend, appContext)
         }
       }
       "generate" -> {
@@ -48,6 +56,18 @@ class MyLlamaPlugin: FlutterPlugin, MethodCallHandler {
           true
         }
       }
+      "getBackendInfo" -> {
+        runOnNativeThread(result) {
+          MyLlamaNative.backendInfo()
+        }
+      }
+      "resetBackendCache" -> {
+        val context = appContext
+        runOnNativeThread(result) {
+          if (context != null) MyLlamaNative.resetAutoBackend(context)
+          true
+        }
+      }
       "getPlatformVersion" -> {
         result.success("Android " + android.os.Build.VERSION.RELEASE)
       }
@@ -59,6 +79,7 @@ class MyLlamaPlugin: FlutterPlugin, MethodCallHandler {
 
   override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
     channel.setMethodCallHandler(null)
+    appContext = null
     executor.shutdown()
   }
 

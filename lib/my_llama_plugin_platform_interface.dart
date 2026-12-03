@@ -32,6 +32,7 @@ abstract class MyLlamaPluginPlatform extends PlatformInterface {
     int contextSize = 2048,
     int? gpuLayers,
     int threads = 0,
+    String backend = 'auto',
   }) {
     throw UnimplementedError('loadModel() has not been implemented.');
   }
